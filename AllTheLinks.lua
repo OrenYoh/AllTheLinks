@@ -471,6 +471,12 @@ local function AddATLMenu(ownerRegion, rootDescription, contextData)
 
     local name, server = contextData.name, contextData.server;
 
+    -- Retail (12.1.7) shares its menu code with Forever, so the realm is in contextData.surname
+    -- there (the field is only a surname on Forever); Classic flavors still set contextData.server.
+    if server == nil and not IS_FOREVER then
+        server = contextData.surname;
+    end
+
     -- Names of restricted units are secret values (patch 12.0), which addons can't read. The menu
     -- gets them from UnitNameUnmodified, secret for the enemy team in a PvP match, where UnitName
     -- still gives players' names; the scoreboard's GUIDs get theirs from GetPlayerInfoByGUID.
