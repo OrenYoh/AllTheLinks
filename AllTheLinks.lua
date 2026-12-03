@@ -457,20 +457,44 @@ local function AddATLMenu(ownerRegion, rootDescription, contextData)
         return;
     end
 
-    local name, server = contextData.name, contextData.server;
-
-    -- Names of restricted units are secret values (patch 12.0), which addons can't read
-    if isSecret(name) or isSecret(server) or type(name) ~= "string" or name == "" then
+    -- Only players have profiles (the focus menu also opens on NPCs). The PvP scoreboard gives the
+    -- player's GUID as its unit, which UnitIsPlayer only resolves for players in the group (not the
+    -- enemy team), so a player's GUID ("Player-...") is taken as it is.
+    local unit = contextData.unit;
+    if isSecret(unit) then
+        return;
+    end
+    local isPlayerGUID = type(unit) == "string" and string.find(unit, "^Player%-") ~= nil;
+    if unit and not isPlayerGUID and not UnitIsPlayer(unit) then
         return;
     end
 
-    -- Only players have profiles (the focus menu also opens on NPCs)
-    if contextData.unit and not UnitIsPlayer(contextData.unit) then
+    local name, server = contextData.name, contextData.server;
+
+    -- Names of restricted units are secret values (patch 12.0), which addons can't read. The menu
+    -- gets them from UnitNameUnmodified, secret for the enemy team in a PvP match, where UnitName
+    -- still gives players' names; the scoreboard's GUIDs get theirs from GetPlayerInfoByGUID.
+    if unit and (isSecret(name) or isSecret(server) or type(name) ~= "string" or name == "") then
+        if isPlayerGUID then
+            local _, _, _, _, _, guidName, guidRealm = GetPlayerInfoByGUID(unit);
+            name, server = guidName, guidRealm;
+        else
+            name, server = UnitName(unit);
+        end
+    end
+
+    if isSecret(name) or isSecret(server) or type(name) ~= "string" or name == "" then
         return;
     end
 
     if IS_FOREVER then
         name, server = getForeverName(contextData, name, server);
+    elseif type(server) ~= "string" or server == "" then
+        -- Menus that only get a name (the PvP scoreboard) have the realm in it ("Name-Realm")
+        local fullName, realm = strmatch(name, "^([^-]+)-(.+)$");
+        if fullName then
+            name, server = fullName, realm;
+        end
     end
 
     if type(server) ~= "string" or server == "" then
@@ -485,7 +509,7 @@ local function AddATLMenu(ownerRegion, rootDescription, contextData)
 
     -- The player's level, when the menu opened on a unit (nil from lists: friends, guild...). 0 is
     -- an unknown level and -1 one far above the player's, so only 1 to 9 is too low for the armory.
-    local level = contextData.unit and UnitLevel(contextData.unit);
+    local level = unit and not isPlayerGUID and UnitLevel(unit);
     local tooLowForArmory = type(level) == "number" and not isSecret(level) and level > 0 and level < ARMORY_MIN_LEVEL;
 
     for _, value in ipairs(LINKS_LIST) do
